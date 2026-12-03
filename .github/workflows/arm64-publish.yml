@@ -6,9 +6,9 @@ name: Publish arm64 images
 on:
   workflow_dispatch:
     inputs:
-      tag:
-        description: Image tag to push
-        default: edge-arm64
+      ref:
+        description: Release tag to build (images are pushed as <ref>-arm64)
+        default: 26.09.5
 
 permissions:
   contents: read
@@ -21,7 +21,16 @@ jobs:
       - name: Git Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
           persist-credentials: false
+
+      # Release tags still use the amd64-only lisenet/openvpn base; apply the
+      # alpine switch from this fork. Fails if a tag changed that Dockerfile.
+      - name: Apply arm64 OpenVPN patch
+        run: |
+          git show 087c660fd387ad552578712abdb5acd826cb2a30 \
+            -- images/openwisp_openvpn/Dockerfile | git apply
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -30,11 +39,14 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # GHCR image names must be lowercase.
+      # GHCR image names must be lowercase. Older tags push to $(USER); newer
+      # ones use IMAGE_REGISTRY/IMAGE_NAMESPACE, so pass both.
       - name: Build and publish
         run: |
-          make publish IMAGE_REGISTRY=ghcr.io IMAGE_NAMESPACE="${OWNER,,}" \
-            TAG="$TAG" SKIP_TESTS=true
+          owner="${OWNER,,}"
+          make publish USER="ghcr.io/$owner" \
+            IMAGE_REGISTRY=ghcr.io IMAGE_NAMESPACE="$owner" \
+            TAG="$REF-arm64" SKIP_TESTS=true
         env:
           OWNER: ${{ github.repository_owner }}
-          TAG: ${{ inputs.tag }}
+          REF: ${{ inputs.ref }}
