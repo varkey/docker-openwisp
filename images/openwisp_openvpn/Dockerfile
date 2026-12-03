@@ -1,8 +1,13 @@
-# hadolint ignore=DL3007
-FROM lisenet/openvpn:2.7.7
+# lisenet/openvpn is amd64-only; this installs the parts of it the scripts
+# use (openssl came in via easy-rsa there) so the image builds on arm64 too.
+FROM alpine:3.24
 
 # hadolint ignore=DL3018
 RUN apk add --no-cache \
+            openvpn \
+            openssl \
+            iptables \
+            bash \
             curl \
             tzdata \
             supervisor && \
